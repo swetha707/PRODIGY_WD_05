@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>weather app</title>
+    
+    <!-- 1. Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    
+    <!-- 3. Google Font (Inter) -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Light, sunny, cloud-like background (#e0f2f1 is a light cyan/teal) */
+            background-color: #e0f2f1; 
+            color: #1f2937; /* Dark text for high contrast */
+        }
+
+        /* The main frosted glass card (lighter glass) */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.5); /* Slightly more opaque white */
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(0, 0, 0, 0.1); /* Subtle dark border */
+            border-radius: 1.5rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.1);
+        }
+
+        /* Style for inputs (adjusted for light background) */
+        .glass-input {
+            background: rgba(255, 255, 255, 0.85); /* Nearly opaque white background */
+            border: 1px solid rgba(0, 0, 0, 0.2);
+            color: #1f2937; /* Dark text */
+            border-radius: 0.5rem;
+            padding: 0.75rem 1rem;
+            width: 100%;
+            transition: all 0.2s ease;
+        }
+        .glass-input:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.3);
+            background: rgba(255, 255, 255, 1);
+        }
+        .glass-input::placeholder {
+            color: rgba(0, 0, 0, 0.5);
+        }
+
+        /* Style for buttons (adjusted for light background) */
+        .glass-button {
+            background: rgba(0, 0, 0, 0.08);
+            border: 1px solid rgba(0, 0, 0, 0.15);
+            color: #1f2937; /* Dark icon/text */
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+            transition: all 0.2s ease;
+        }
+        .glass-button:hover {
+            background: rgba(0, 0, 0, 0.15);
+        }
+
+        /* Secondary button style */
+        .glass-button-secondary {
+            background: rgba(0, 0, 0, 0.04);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+        .glass-button-secondary:hover {
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        /* Removed text-shadow as text is now dark */
+
+        /* Simple fade-in animation */
+        #weatherDisplay.fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="glass-card p-6 sm:p-8 w-full max-w-md">
+        
+        <!-- === SEARCH SECTION === -->
+        <div class="mb-6">
+            <div class="flex items-center gap-2">
+                <input 
+                    type="text" 
+                    id="locationInput" 
+                    placeholder="Enter a city name..."
+                    class="glass-input"
+                >
+                <button 
+                    id="searchButton" 
+                    class="glass-button"
+                    aria-label="Search"
+                >
+                    <i data-lucide="search" class="w-6 h-6"></i>
+                </button>
+            </div>
+            
+            <div class="flex items-center my-4">
+                <hr class="flex-grow border-black/20">
+                <span class="mx-2 text-black/70 text-sm">or</span>
+                <hr class="flex-grow border-black/20">
+            </div>
+            
+            <button 
+                id="geoButton"
+                class="w-full glass-button glass-button-secondary flex items-center justify-center gap-2"
+            >
+                <i data-lucide="map-pin" class="w-5 h-5"></i>
+                Use My Location
+            </button>
+        </div>
+
+        <!-- === UI STATES === -->
+        
+        <!-- Loader -->
+        <div id="loader" class="text-center py-10 hidden">
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-black/50 mx-auto"></div>
+            <p class="mt-4 text-black/80">Fetching weather...</p>
+        </div>
+
+        <!-- Error Message -->
+        <div id="error" class="bg-red-400/50 border border-red-600 text-black/80 px-4 py-3 rounded-lg text-center hidden">
+            <!-- Error message will be injected here -->
+        </div>
+
+        <!-- Welcome Message (Featuring the 🌤️ emoji motif) -->
+        <div id="welcome" class="text-center py-10">
+            <!-- Using the emoji directly here -->
+            <span class="text-8xl inline-block mb-4">🌤️</span> 
+            <h2 class="text-2xl font-bold mt-4">Weather App</h2>
+            <p class="text-black/70">Enter a location to get the forecast.</p>
+        </div>
+
+        <!-- === WEATHER DISPLAY === -->
+        <div id="weatherDisplay" class="hidden">
+            <!-- Location and Main Weather -->
+            <div class="text-center">
+                <h2 id="locationName" class="text-3xl font-bold">--</h2>
+                <div id="weatherIcon" class="my-4 text-yellow-500">
+                    <!-- Weather icon will be injected here (using sunny yellow) -->
+                </div>
+                <p id="temperature" class="text-6xl font-bold">--°C</p>
+                <p id="weatherDescription" class="text-xl text-black/80 capitalize">--</p>
+            </div>
+
+            <!-- Weather Details Grid -->
+            <div class="mt-8 grid grid-cols-2 gap-4">
+                
+                <div class="bg-black/05 p-4 rounded-lg flex items-center gap-3">
+                    <i data-lucide="thermometer-sun" class="w-6 h-6 text-orange-500"></i>
+                    <div>
+                        <span class="text-sm text-black/70">Feels Like</span>
+                        <p id="feelsLike" class="text-lg font-semibold">--°C</p>
+                    </div>
+                </div>
+
+                <div class="bg-black/05 p-4 rounded-lg flex items-center gap-3">
+                    <i data-lucide="droplet" class="w-6 h-6 text-blue-500"></i>
+                    <div>
+                        <span class="text-sm text-black/70">Humidity</span>
+                        <p id="humidity" class="text-lg font-semibold">--%</p>
+                    </div>
+                </div>
+
+                <div class="bg-black/05 p-4 rounded-lg flex items-center gap-3">
+                    <i data-lucide="wind" class="w-6 h-6 text-gray-500"></i>
+                    <div>
+                        <span class="text-sm text-black/70">Wind Speed</span>
+                        <p id="windSpeed" class="text-lg font-semibold">-- km/h</p>
+                    </div>
+                </div>
+
+                <div class="bg-black/05 p-4 rounded-lg flex items-center gap-3">
+                    <i data-lucide="chevrons-up-down" class="w-6 h-6 text-red-500"></i>
+                    <div>
+                        <span class="text-sm text-black/70">Min / Max</span>
+                        <p id="minMaxTemp" class="text-lg font-semibold">--° / --°</p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const locationInput = document.getElementById('locationInput');
+            const searchButton = document.getElementById('searchButton');
+            const geoButton = document.getElementById('geoButton');
+            
+            const loader = document.getElementById('loader');
+            const errorDisplay = document.getElementById('error');
+            const welcomeDisplay = document.getElementById('welcome');
+            const weatherDisplay = document.getElementById('weatherDisplay');
+
+            // --- Weather Data Elements ---
+            const locationName = document.getElementById('locationName');
+            const weatherIcon = document.getElementById('weatherIcon');
+            const temperature = document.getElementById('temperature');
+            const weatherDescription = document.getElementById('weatherDescription');
+            const feelsLike = document.getElementById('feelsLike');
+            const humidity = document.getElementById('humidity');
+            const windSpeed = document.getElementById('windSpeed');
+            const minMaxTemp = document.getElementById('minMaxTemp');
+
+            // --- API Endpoints ---
+            const GEOCODING_API = 'https://geocoding-api.open-meteo.com/v1/search';
+            const WEATHER_API = 'https://api.open-meteo.com/v1/forecast';
+
+            // --- Event Listeners ---
+            searchButton.addEventListener('click', handleSearch);
+            locationInput.addEventListener('keyup', (e) => {
+                if (e.key === 'Enter') handleSearch();
+            });
+            geoButton.addEventListener('click', handleGeoLocation);
+
+            // Render initial icons
+            lucide.createIcons();
+
+            // --- Handlers ---
+            function handleSearch() {
+                const location = locationInput.value.trim();
+                if (!location) {
+                    showError('Please enter a city name.');
+                    return;
+                }
+                getCoordsForLocation(location);
+            }
+
+            function handleGeoLocation() {
+                if (!navigator.geolocation) {
+                    showError('Geolocation is not supported by your browser.');
+                    return;
+                }
+                
+                showLoader();
+
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const { latitude, longitude } = position.coords;
+                        getWeather(latitude, longitude, 'Your Location');
+                    },
+                    (err) => {
+                        showError('Unable to retrieve your location. Please search manually.');
+                    }
+                );
+            }
+
+            // --- API Functions ---
+            async function getCoordsForLocation(location) {
+                showLoader();
+                try {
+                    const response = await fetch(`${GEOCODING_API}?name=${encodeURIComponent(location)}&count=1`);
+                    if (!response.ok) throw new Error('Geocoding API request failed.');
+
+                    const data = await response.json();
+                    
+                    if (!data.results || data.results.length === 0) {
+                        showError(`Could not find location: "${location}"`);
+                        return;
+                    }
+
+                    const { latitude, longitude, name, admin1, country } = data.results[0];
+                    const displayName = `${name}${admin1 ? ', ' + admin1 : ''}${country ? ', ' + country : ''}`;
+                    
+                    getWeather(latitude, longitude, displayName);
+
+                } catch (err) {
+                    showError(err.message || 'Failed to fetch location data.');
+                }
+            }
+
+            async function getWeather(lat, long, name) {
+                showLoader();
+                const params = new URLSearchParams({
+                    latitude: lat,
+                    longitude: long,
+                    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m',
+                    daily: 'temperature_2m_max,temperature_2m_min',
+                    timezone: 'auto'
+                });
+
+                try {
+                    const response = await fetch(`${WEATHER_API}?${params.toString()}`);
+                    if (!response.ok) throw new Error('Weather API request failed.');
+
+                    const data = await response.json();
+                    updateUI(data, name);
+                    showWeather();
+
+                } catch (err) {
+                    showError(err.message || 'Failed to fetch weather data.');
+                }
+            }
+
+            // --- UI Functions ---
+            function updateUI(data, name) {
+                const { current, daily } = data;
+                const currentTemp = Math.round(current.temperature_2m);
+                
+                // Update text content
+                locationName.textContent = name;
+                temperature.textContent = `${currentTemp}°C`;
+                weatherDescription.textContent = getWeatherDescription(current.weather_code);
+                feelsLike.textContent = `${Math.round(current.apparent_temperature)}°C`;
+                humidity.textContent = `${current.relative_humidity_2m}%`;
+                windSpeed.textContent = `${current.wind_speed_10m} km/h`;
+                minMaxTemp.textContent = `${Math.round(daily.temperature_2m_min[0])}° / ${Math.round(daily.temperature_2m_max[0])}°`;
+
+                // Update weather icon
+                const iconName = getWeatherIcon(current.weather_code);
+                // We use the yellow color for the main icon for a sunny feel
+                weatherIcon.innerHTML = `<i data-lucide="${iconName}" class="w-24 h-24 mx-auto text-yellow-500"></i>`; 
+
+                // Re-render icons
+                lucide.createIcons();
+            }
+            
+            function getWeatherDescription(code) {
+                const codes = {
+                    0: 'Clear sky', 1: 'Mainly clear', 2: 'Partly cloudy', 3: 'Overcast',
+                    45: 'Fog', 48: 'Depositing rime fog',
+                    51: 'Light drizzle', 53: 'Moderate drizzle', 55: 'Dense drizzle',
+                    61: 'Slight rain', 63: 'Moderate rain', 65: 'Heavy rain',
+                    80: 'Slight rain showers', 81: 'Moderate rain showers', 82: 'Violent rain showers',
+                    95: 'Thunderstorm',
+                };
+                return codes[code] || 'Unknown condition';
+            }
+
+            function getWeatherIcon(code) {
+                if (code === 0) return 'sun';
+                if (code >= 1 && code <= 3) return 'cloud-sun';
+                if (code === 45 || code === 48) return 'cloud-fog';
+                if ((code >= 51 && code <= 65) || (code >= 80 && code <= 82)) return 'cloud-rain';
+                if (code === 95) return 'cloud-lightning';
+                return 'cloud';
+            }
+
+            // UI State Management
+            function showError(message) {
+                errorDisplay.textContent = message;
+                errorDisplay.classList.remove('hidden');
+                loader.classList.add('hidden');
+                weatherDisplay.classList.add('hidden');
+                welcomeDisplay.classList.add('hidden');
+            }
+
+            function showLoader() {
+                loader.classList.remove('hidden');
+                errorDisplay.classList.add('hidden');
+                weatherDisplay.classList.add('hidden');
+                welcomeDisplay.classList.add('hidden');
+            }
+
+            function showWeather() {
+                weatherDisplay.classList.remove('hidden');
+                weatherDisplay.classList.add('fade-in');
+                loader.classList.add('hidden');
+                errorDisplay.classList.add('hidden');
+                welcomeDisplay.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
